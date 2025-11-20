@@ -28,9 +28,9 @@
     };
   };
 
-  outputs = { self, nixpkgs, flake-utils, uv2nix, pyproject-nix, pyproject-build-systems, ... }: let
+  outputs = { nixpkgs, flake-utils, uv2nix, pyproject-nix, pyproject-build-systems, ... }: let
     mkPythonApp = import ./mkPythonApp.nix {
-      inherit self nixpkgs flake-utils uv2nix pyproject-nix pyproject-build-systems;
+      inherit nixpkgs flake-utils uv2nix pyproject-nix pyproject-build-systems;
     };
 
   in

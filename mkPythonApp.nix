@@ -1,4 +1,4 @@
-{ self, nixpkgs, flake-utils, uv2nix, pyproject-nix, pyproject-build-systems, ... }:
+{ nixpkgs, flake-utils, uv2nix, pyproject-nix, pyproject-build-systems, ... }:
 
 pythonGetter: projectName: projectDir: binaries:
 
@@ -22,13 +22,31 @@ pythonGetter: projectName: projectDir: binaries:
           uvLockedOverlay  # Locked dependencies
         ]);
 
-      defaultBinary = builtins.head binaries;
       projectPkg = pythonSet.${projectName};
+      defaultBinary = builtins.head binaries;
 
       pythonEnvName = projectName + "-env";
       pythonEnv = pythonSet.mkVirtualEnv pythonEnvName workspace.deps.default;
 
       inherit (pkgs.callPackages pyproject-nix.build.util { }) mkApplication;
+
+      pkg = mkApplication {
+        venv = pythonEnv;
+        package = projectPkg;
+      };
+
+      apps = builtins.listToAttrs (map
+        (bin: {
+          name = bin;
+          value = {
+            type = "app";
+            program = "${pkg}/bin/${bin}";
+          };
+        })
+        binaries
+      );
+
+      defaultApp = apps.${defaultBinary};
 
     in {
       devShells.default = pkgs.mkShell {
@@ -54,25 +72,11 @@ pythonGetter: projectName: projectDir: binaries:
         SHELL = "${pkgs.bashInteractive}/bin/bash";
       };
 
+      packages.${projectPkg.pname} = pkg;
+      packages.default = pkg;
 
-      packages.default = mkApplication {
-        venv = pythonEnv;
-        package = projectPkg;
-      };
-      packages.${projectPkg.pname} = self.packages.${system}.default;
-
-
-      apps = builtins.listToAttrs (map
-        (bin: {
-          name = bin;
-          value = {
-            type = "app";
-            program = "${self.packages.${system}.default}/bin/${bin}";
-          };
-        })
-        binaries
-      ) // {
-        default = self.apps.${system}.${defaultBinary};
+      apps = apps // {
+        default = defaultApp;
       };
     }
   )
